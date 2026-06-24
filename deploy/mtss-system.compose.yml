@@ -1,0 +1,60 @@
+# mws-mtss-system — Komodo manual compose (paste into Komodo UI)
+# Image-based (no build), env comes from the Komodo "environment" field → .env
+# FE↔BE talk over the 'internal' network (the name 'backend' is safe — it does
+# not clash with the other stack). The FE also joins 'mws-unified' so the
+# gateway can reach it as 'mtss-system-fe'.
+
+services:
+  backend:
+    image: ghcr.io/mws-mad-labs/mws-mtss-system-be:staging
+    container_name: mtss-system-be
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3004
+    expose:
+      - "3004"
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3004/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  frontend:
+    image: ghcr.io/mws-mad-labs/mws-mtss-system-fe:staging
+    container_name: mtss-system-fe
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - internal
+      - mws-unified
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  internal:
+    driver: bridge
+  mws-unified:
+    external: true
+    name: mws-unified

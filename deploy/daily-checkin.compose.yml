@@ -1,0 +1,60 @@
+# mws-daily-checkin — Komodo manual compose (paste into Komodo UI)
+# Image-based (no build), env comes from the Komodo "environment" field → .env
+# FE↔BE talk over the 'internal' network (the name 'backend' is safe — it does
+# not clash with the other stack). The FE also joins 'mws-unified' so the
+# gateway can reach it as 'daily-checkin-fe'.
+
+services:
+  backend:
+    image: ghcr.io/mws-mad-labs/mws-daily-checkin-be:staging
+    container_name: daily-checkin-be
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+    expose:
+      - "3001"
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  frontend:
+    image: ghcr.io/mws-mad-labs/mws-daily-checkin-fe:staging
+    container_name: daily-checkin-fe
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - internal
+      - mws-unified
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  internal:
+    driver: bridge
+  mws-unified:
+    external: true
+    name: mws-unified
