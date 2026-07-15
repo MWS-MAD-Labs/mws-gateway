@@ -1,6 +1,6 @@
 # Deployment Status — One App from Two Repos
 
-Last updated: 2026-06-09
+Last updated: 2026-07-15
 
 ## ✅ DONE (live on Komodo)
 
@@ -28,7 +28,14 @@ Komodo stack IDs:
 
 ### Routing (path-based, single origin, SSO via shared localStorage)
 - `/`      → daily-checkin-fe
+- `/api/*` → daily-checkin-fe → daily-checkin-be
 - `/mtss/` → mtss-system-fe (FE built with base path /mtss/)
+- `/mtss/api/*` → mtss-system-fe → mtss-system-be
+
+Important: do not add a root-level `/api/` gateway location for MTSS. That
+would intercept Daily Check-in API calls and break emotional check-in routes.
+The gateway is manually deployed in Komodo, so keep the compose pasted there
+aligned with `docker-compose.yml` and `docker-compose.production.yml`.
 
 How single sign-on works: both products live on the same origin
 (app-stg.mws.web.id), so the JWT stored in localStorage is shared between `/`

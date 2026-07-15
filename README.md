@@ -49,6 +49,19 @@ Concrete examples:
 | `/mtss/auth/google` | MTSS FE | Strips `/mtss` and proxies to MTSS BE |
 | `/mtss/socket.io/` | MTSS FE | Strips `/mtss` and proxies websocket to MTSS BE |
 
+### API routing rule
+
+Root-level `/api/...` belongs to Daily Check-in. The Daily Check-in frontend
+nginx forwards it to `daily-checkin-be` on port `3001`. MTSS API requests must
+keep the `/mtss` prefix and use `/mtss/api/...`; the MTSS frontend nginx then
+strips the prefix before forwarding to `mtss-system-be` on port `3004`.
+
+Do not add a gateway `location /api/` block for MTSS. A more-specific root API
+location would intercept Daily Check-in requests such as
+`/api/v1/checkin/emotion/analyze` and `/api/v1/support/contacts`, causing them
+to return MTSS `404` responses. The gateway should keep only the `/mtss/`
+location and the default `location /` route.
+
 ## Single sign-on behavior
 
 Both products share one browser origin per environment:
@@ -73,6 +86,11 @@ self-contained:
 
 The staging compose is `docker-compose.yml`. A production template is
 `docker-compose.production.yml`.
+
+Komodo uses manual compose for both gateway stacks. This repository is a
+reference and documentation source; it is not linked as the Komodo stack
+source. When routing changes, paste the matching compose template into the
+appropriate manual stack and recreate only that gateway container.
 
 Deploy order:
 
@@ -188,6 +206,14 @@ After editing the gateway route:
 4. Redeploy only the gateway stack.
 5. Verify `GET /__gateway_health`.
 6. Verify the new path, for example `/library/` and `/library/api/...`.
+
+For the standard two-app configuration, also verify both API owners after a
+gateway change:
+
+```text
+GET /api/health       -> Daily Check-in backend
+GET /mtss/api/health  -> MTSS backend
+```
 
 Keep the default `location /` route last. It is the Daily Check-in fallback and
 will catch any path that does not match a more specific service route.
